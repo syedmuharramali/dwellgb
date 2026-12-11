@@ -1,13 +1,4 @@
 // app.js — the Express application (no network listening here, so tests can import it).
-const dns = require('dns');
-
-// Force Node.js to use Cloudflare and Google DNS to bypass local ISP blocks
-try {
-  dns.setServers(['1.1.1.1', '8.8.8.8']);
-} catch (error) {
-  console.error('DNS Override Failed:', error);
-}
-// app.js — the Express application (no network listening here, so tests can import it).
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -20,20 +11,17 @@ const mongoose = require('mongoose');
 const env = require('./config/env');
 const { apiLimiter } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/error');
-const { UPLOAD_ROOT } = require('./services/storage');
 
 const app = express();
 
 app.disable('x-powered-by');
-// Behind a hosting proxy (Render, Nginx…) use the visitor's real IP — otherwise the login
-// rate limit would count every visitor as the same person and lock everyone out.
 if (env.isProd) app.set('trust proxy', 1);
 
 // ---- security headers ----
 app.use(
   helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' }, // images are shown by the React app on another port
-    contentSecurityPolicy: false, // API only returns JSON / images
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
   }),
 );
 
@@ -44,19 +32,8 @@ app.use(compression());
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
-app.use(mongoSanitize()); // strips $ and . operators from user input (NoSQL injection)
+app.use(mongoSanitize());
 if (!env.isTest) app.use(morgan(env.isProd ? 'combined' : 'dev'));
-
-// ---- static uploads (images are re-encoded WebP; nosniff is set by helmet) ----
-app.use(
-  '/uploads',
-  express.static(UPLOAD_ROOT, {
-    maxAge: '30d',
-    immutable: true,
-    index: false,
-    dotfiles: 'deny',
-  }),
-);
 
 // ---- API ----
 app.get('/api/health', (req, res) =>
@@ -77,7 +54,7 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/admin', require('./routes/admin'));
-app.use('/api/chat',require('./routes/chatbotRoutes'));
+app.use('/api/chat', require('./routes/chatbotRoutes'));
 
 app.use(notFound);
 app.use(errorHandler);

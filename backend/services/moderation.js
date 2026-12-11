@@ -111,7 +111,7 @@ async function deleteListing(adminId, listingId) {
     { status: 'resolved', resolution: 'Listing deleted.', resolvedBy: adminId, resolvedAt: new Date() },
   );
   await listing.deleteOne();
-  await Promise.all(listing.images.map((image) => removeFile(image.url)));
+  await Promise.all(listing.images.map((image) => removeFile(image.fileId)));
 }
 
 module.exports = { cancelPendingBookings, banUser, unbanUser, removeListing, restoreListing, deleteListing };

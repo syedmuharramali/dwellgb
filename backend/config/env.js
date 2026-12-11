@@ -9,6 +9,8 @@ const env = {
 
   // The React app(s) allowed to call this API (comma separated).
   CLIENT_URLS: process.env.CLIENT_URLS || 'http://localhost:5173',
+  // Public URL of the website — used in password-reset emails and chatbot links.
+  FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
 
   JWT_SECRET: process.env.JWT_SECRET || '',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
@@ -17,6 +19,21 @@ const env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
   // Optional: the mobile app's own Google client IDs (Android / iPhone builds), comma separated.
   GOOGLE_APP_CLIENT_IDS: process.env.GOOGLE_APP_CLIENT_IDS || '',
+
+  // ImageKit.io — public images (listings, avatars) + private CNIC documents.
+  IMAGEKIT_PUBLIC_KEY: process.env.IMAGEKIT_PUBLIC_KEY || '',
+  IMAGEKIT_PRIVATE_KEY: process.env.IMAGEKIT_PRIVATE_KEY || '',
+  IMAGEKIT_URL_ENDPOINT: process.env.IMAGEKIT_URL_ENDPOINT || '',
+
+  // Google Gemini — used by the chatbot for general Q&A (listing searches use MongoDB directly).
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+
+  // SMTP — password-reset emails.
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  MAIL_FROM: process.env.MAIL_FROM || 'DwellGB <noreply@dwellgb.com>',
 };
 
 env.isProd = env.NODE_ENV === 'production';

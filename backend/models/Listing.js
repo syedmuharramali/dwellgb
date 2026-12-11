@@ -6,6 +6,7 @@ const C = require('../config/constants');
 const imageSchema = new mongoose.Schema(
   {
     url: { type: String, required: true },
+    fileId:{type:String,required:true},
     width: Number,
     height: Number,
   },

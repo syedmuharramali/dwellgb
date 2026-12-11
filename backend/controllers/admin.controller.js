@@ -236,14 +236,16 @@ exports.verifications = asyncHandler(async (req, res) => {
 exports.document = asyncHandler(async (req, res) => {
   const { kind } = req.params;
   if (!VERIFICATION_DOCS.includes(kind)) throw new AppError(404, 'Document not found.', 'NOT_FOUND');
+  
   const user = await User.findById(req.params.id).select(`+verification.${kind}`);
-  const file = documentPath(user?.verification?.[kind]);
-  if (!file) throw new AppError(404, 'Document not found.', 'NOT_FOUND');
-  res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'image/webp' });
-  // A file that was deleted from disk is a 404, not a server error.
-  res.sendFile(file, (err) => {
-    if (err && !res.headersSent) res.status(404).json({ error: 'Document not found.', code: 'NOT_FOUND' });
-  });
+  const filePath = user?.verification?.[kind];
+  if (!filePath) throw new AppError(404, 'Document not found.', 'NOT_FOUND');
+  
+  const signedUrl = documentPath(filePath);
+  if (!signedUrl) throw new AppError(404, 'Document not found.', 'NOT_FOUND');
+  
+  res.set({ 'Cache-Control': 'private, no-store' });
+  res.redirect(signedUrl);
 });
 
 // PATCH /api/admin/users/:id/verification — { action: approve | reject, reason }

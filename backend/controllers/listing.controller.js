@@ -323,10 +323,10 @@ exports.update = asyncHandler(async (req, res) => {
   try {
     await listing.save();
   } catch (err) {
-    await Promise.all(added.map((i) => removeFile(i.url)));
+    await Promise.all(added.map((i) => removeFile(i.fileId)));
     throw err;
   }
-  await Promise.all(removed.map((i) => removeFile(i.url)));
+  await Promise.all(removed.map((i) => removeFile(i.fileId)));
   const populated = await listing.populate('owner', `${OWNER_FIELDS} phone fatherName email`);
   res.json(listingDetail(populated, { isOwner: true }));
 });
@@ -355,6 +355,6 @@ exports.remove = asyncHandler(async (req, res) => {
     { status: 'resolved', resolution: 'Listing deleted by the owner.', resolvedAt: new Date() },
   );
   await listing.deleteOne();
-  await Promise.all(listing.images.map((i) => removeFile(i.url)));
+  await Promise.all(listing.images.map((i) => removeFile(i.fileId)));
   res.json({ message: 'Listing deleted.' });
 });

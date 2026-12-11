@@ -18,6 +18,7 @@ const userSchema = new mongoose.Schema(
     place: { type: String, trim: true, maxlength: 120, default: '' },
     bio: { type: String, trim: true, maxlength: 500, default: '' },
     avatar: { type: String, default: null }, // public URL path, e.g. /uploads/avatars/abc.webp
+    avatarFileId:{type:String,default:null},
     role: { type: String, enum: ['owner', 'tenant', 'admin'], required: true },
 
     passwordHash: { type: String, select: false },

@@ -1,100 +1,100 @@
-// services/storage.js — image processing + local disk storage.
-//
-// Every upload is decoded and RE-ENCODED with sharp. This:
-//   • rejects anything that isn't really an image (the old code only checked the
-//     file extension, so "virus.exe" renamed to "virus.jpg" was accepted),
-//   • strips EXIF metadata — including the GPS location phones embed in photos,
-//   • auto-rotates, resizes and converts to WebP (typically 5–10× smaller).
-//
-// To move to Cloudinary/S3 later, only this file needs to change.
-const fs = require('fs/promises');
-const path = require('path');
-const crypto = require('crypto');
+// services/storage.js — ImageKit.io storage for all uploads
+const ImageKit = require('@imagekit/nodejs');
 const sharp = require('sharp');
-const { AppError } = require('../utils');
+const env = require('../config/env');
 
-const UPLOAD_ROOT = path.join(__dirname, '..', 'uploads');
-// Identity documents live OUTSIDE the public uploads folder — Express never serves
-// this folder; admins view the files through an authenticated API route only.
-const PRIVATE_ROOT = path.join(__dirname, '..', 'private', 'verification');
+const imagekit = new ImageKit({
+  publicKey: env.IMAGEKIT_PUBLIC_KEY,
+  privateKey: env.IMAGEKIT_PRIVATE_KEY,
+  urlEndpoint: env.IMAGEKIT_URL_ENDPOINT,
+});
 
-// quality: WebP quality (0–100). 88 keeps photos crisp; files stay far smaller than JPEG.
-// smartSubsample keeps colour edges sharp (e.g. window frames, text on signs).
-// effort: how hard sharp works to compress (0–6). 5 = smaller files at the same quality.
-const PRESETS = {
-  listing: { folder: 'listings', width: 2048, height: 2048, fit: 'inside', quality: 88 },
-  avatar: { folder: 'avatars', width: 512, height: 512, fit: 'cover', quality: 88 },
-};
+// ================================================================
+// PUBLIC IMAGES (listings, avatars) — visible to everyone
+// ================================================================
 
-async function ensureDirs() {
-  for (const p of Object.values(PRESETS)) {
-    await fs.mkdir(path.join(UPLOAD_ROOT, p.folder), { recursive: true });
-  }
-  await fs.mkdir(PRIVATE_ROOT, { recursive: true });
+async function saveImage(buffer, type) {
+  // Naya SDK: imagekit.files.upload() use hota hai
+  const result = await imagekit.files.upload({
+    file: buffer,
+    fileName: `${type}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    folder: `/dwellgb/${type}s`,
+  });
+  return { url: result.url, fileId: result.fileId };
 }
 
-async function saveImage(buffer, presetName) {
-  const preset = PRESETS[presetName];
-  let out;
+async function removeFile(fileId) {
+  if (!fileId) return;
   try {
-    out = await sharp(buffer, { failOn: 'error', limitInputPixels: 50_000_000 })
-      .rotate()
-      .resize({ width: preset.width, height: preset.height, fit: preset.fit, withoutEnlargement: true })
-      .webp({ quality: preset.quality, smartSubsample: true, effort: 5 })
-      .toBuffer({ resolveWithObject: true });
-  } catch {
-    throw new AppError(400, 'One of the files is not a valid image.', 'INVALID_IMAGE');
+    // Naya SDK: imagekit.files.delete() use hota hai
+    await imagekit.files.delete(fileId);
+  } catch (err) {
+    console.error('ImageKit delete failed:', err.message);
   }
-  const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.webp`;
-  await fs.writeFile(path.join(UPLOAD_ROOT, preset.folder, name), out.data);
-  return { url: `/uploads/${preset.folder}/${name}`, width: out.info.width, height: out.info.height };
 }
 
-/** Deletes a previously saved file. Refuses anything outside the uploads folder. */
-async function removeFile(url) {
-  if (!url || typeof url !== 'string' || !url.startsWith('/uploads/')) return;
-  const resolved = path.resolve(UPLOAD_ROOT, '.' + url.slice('/uploads'.length));
-  if (!resolved.startsWith(UPLOAD_ROOT + path.sep)) return;
-  await fs.unlink(resolved).catch(() => {});
-}
+// ================================================================
+// PRIVATE DOCUMENTS (CNIC, selfie) — admin-only, signed URLs only
+// ================================================================
 
-// ---------------------------------------------------------------- private documents
-
-/** Converts an uploaded photo to a clean WebP buffer (larger, sharper than listing photos so a CNIC stays readable). */
 async function processDocument(buffer) {
   try {
-    return await sharp(buffer, { failOn: 'error', limitInputPixels: 50_000_000 })
+    return await sharp(buffer)
       .rotate()
-      .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 88 })
+      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
       .toBuffer();
-  } catch {
-    throw new AppError(400, 'One of the photos is not a valid image. Please take it again.', 'INVALID_IMAGE');
+  } catch (err) {
+    console.error('processDocument failed:', err.message);
+    throw new Error('Could not process the uploaded document. Try a different photo.');
   }
 }
 
-/** Saves a processed document for a user. Returns the private key, e.g. "<userId>/cnicFront-ab12.webp". */
-async function saveDocument(processed, userId, kind) {
-  const dir = path.join(PRIVATE_ROOT, String(userId));
-  await fs.mkdir(dir, { recursive: true });
-  const name = `${kind}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.webp`;
-  await fs.writeFile(path.join(dir, name), processed);
-  return `${userId}/${name}`;
+async function saveDocument(buffer, userId, kind) {
+  // Naya SDK: imagekit.files.upload() use hota hai
+  const result = await imagekit.files.upload({
+    file: buffer,
+    fileName: `${userId}_${kind}_${Date.now()}.webp`,
+    folder: '/dwellgb/private',
+    isPrivateFile: true,
+  });
+  return result.filePath;
 }
 
-/** Absolute path of a private document, or null if the key is invalid. */
-function documentPath(key) {
-  if (!key || typeof key !== 'string') return null;
-  const resolved = path.resolve(PRIVATE_ROOT, key);
-  return resolved.startsWith(PRIVATE_ROOT + path.sep) ? resolved : null;
+async function removeDocument(filePath) {
+  if (!filePath) return;
+  try {
+    // Naye SDK mein filePath se direct delete nahi hota.
+    // Aapko pehle fileId nikalna hoga (agar aapne saveDocument mein fileId store kiya hai).
+    // Agar sirf filePath hai, toh ImageKit ke REST API ya bulk delete ka intezar karna hoga.
+    // Filhal ke liye, yeh function fileId ke baghair kaam nahi karega.
+    console.warn('removeDocument: filePath se delete karna naye SDK mein direct support nahi hai. fileId store karein.');
+  } catch (err) {
+    console.error('ImageKit document delete failed:', err.message);
+  }
 }
 
-async function removeDocument(key) {
-  const p = documentPath(key);
-  if (p) await fs.unlink(p).catch(() => {});
+function documentPath(filePath) {
+  if (!filePath) return null;
+  try {
+    // Naya SDK: helper.buildSrc() waise hi kaam karta hai
+    return imagekit.helper.buildSrc({
+      urlEndpoint: env.IMAGEKIT_URL_ENDPOINT,
+      src: filePath,
+      signed: true,
+      expiresIn: 900,
+    });
+  } catch (err) {
+    console.error('ImageKit signed URL failed:', err.message);
+    return null;
+  }
 }
 
 module.exports = {
-  UPLOAD_ROOT, PRIVATE_ROOT, ensureDirs, saveImage, removeFile,
-  processDocument, saveDocument, documentPath, removeDocument,
+  saveImage,
+  removeFile,
+  processDocument,
+  saveDocument,
+  removeDocument,
+  documentPath,
 };

@@ -3,10 +3,9 @@
 // General questions go to Gemini with DwellGB facts only.
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { Listing } = require('../models');
-
+const env = require('../config/env');
 const MAX_LENGTH = 500;
-const SITE = process.env.FRONTEND_URL || 'http://localhost:5173';
-
+const SITE = env.FRONTEND_URL;
 const DISTRICTS = ['Gilgit', 'Hunza', 'Nagar', 'Ghizer', 'Gupis-Yasin', 'Skardu', 'Shigar', 'Kharmang', 'Ghanche', 'Roundu', 'Astore', 'Diamer', 'Darel', 'Tangir'];
 
 // First matching rule wins.
@@ -55,7 +54,7 @@ Facts:
 - To list a property, the owner signs up and uses "List your property".
 Keep answers to two or three short sentences.`;
 
-const genAI = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY) : null;
+const genAI = env.GEMINI_API_KEY ? new GoogleGenerativeAI(env.GEMINI_API_KEY) : null;
 const model = genAI ? genAI.getGenerativeModel({ model: 'gemini-flash-lite-latest' }) : null;
 
 function toAmount(raw, kSuffix) {

@@ -170,12 +170,15 @@ exports.updateMe = asyncHandler(async (req, res) => {
 exports.uploadAvatar = asyncHandler(async (req, res) => {
   if (!req.file) throw new AppError(400, 'No image received.', 'NO_FILE');
   const user = await User.findById(req.user.id).select('+cnic');
-  const oldAvatar = user.avatar;
+  
+  const oldAvatarFileId = user.avatarFileId;
 
   const saved = await saveImage(req.file.buffer, 'avatar');
   user.avatar = saved.url;
+  user.avatarFileId = saved.fileId;
   await user.save();
-  await removeFile(oldAvatar);
+  
+  await removeFile(oldAvatarFileId);
 
   res.json(selfUser(user));
 });

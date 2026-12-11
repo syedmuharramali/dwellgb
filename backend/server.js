@@ -4,10 +4,8 @@ const env = require('./config/env');
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./db');
 const realtime = require('./services/realtime');
-const { ensureDirs } = require('./services/storage');
 
 async function main() {
-  await ensureDirs();
   await connectDB(env.MONGODB_URI);
 
   const server = http.createServer(app);
