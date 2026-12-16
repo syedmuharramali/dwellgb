@@ -10,7 +10,7 @@ export { API_ORIGIN };
 const api = axios.create({
   baseURL: API_BASE,
   withCredentials: true,
-  timeout: 30000,
+  timeout: 10 * 60 * 1000,  
 });
 
 // When the login cookie expires, the AuthContext is told so it can show the login page.

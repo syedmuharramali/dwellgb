@@ -28,6 +28,12 @@ app.use(
 // ---- CORS: only our own frontend; credentials: true lets the browser send the login cookie ----
 app.use(cors({ origin: env.clientUrls, credentials: true }));
 
+// ---- Timeout: allow slow uploads on weak connections (10 minutes) ----
+app.use((req, res, next) => {
+  req.setTimeout(10 * 60 * 1000);   // 10 min
+  res.setTimeout(10 * 60 * 1000);
+  next();
+});
 app.use(compression());
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));

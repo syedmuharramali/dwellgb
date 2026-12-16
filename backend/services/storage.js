@@ -1,5 +1,6 @@
 // services/storage.js — ImageKit.io storage for all uploads
 const ImageKit = require('@imagekit/nodejs');
+const { toFile } = require('@imagekit/nodejs'); 
 const sharp = require('sharp');
 const env = require('../config/env');
 
@@ -7,6 +8,8 @@ const imagekit = new ImageKit({
   publicKey: env.IMAGEKIT_PUBLIC_KEY,
   privateKey: env.IMAGEKIT_PRIVATE_KEY,
   urlEndpoint: env.IMAGEKIT_URL_ENDPOINT,
+  timeout: 5 * 60 * 1000, 
+  maxRetries:1
 });
 
 // ================================================================
@@ -14,15 +17,20 @@ const imagekit = new ImageKit({
 // ================================================================
 
 async function saveImage(buffer, type) {
-  // Naya SDK: imagekit.files.upload() use hota hai
-  const result = await imagekit.files.upload({
-    file: buffer,
-    fileName: `${type}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    folder: `/dwellgb/${type}s`,
-  });
+  // Compress + convert to WebP for listings and avatars
+  const processed = await sharp(buffer)
+    .rotate()                                    // EXIF orientation respect karein
+    .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+  
+const result = await imagekit.files.upload({
+  file: await toFile(processed, `${type}_${Date.now()}.webp`),
+  fileName: `${type}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.webp`,
+  folder: `/dwellgb/${type}s`,
+});
   return { url: result.url, fileId: result.fileId };
 }
-
 async function removeFile(fileId) {
   if (!fileId) return;
   try {
@@ -52,12 +60,12 @@ async function processDocument(buffer) {
 
 async function saveDocument(buffer, userId, kind) {
   // Naya SDK: imagekit.files.upload() use hota hai
-  const result = await imagekit.files.upload({
-    file: buffer,
-    fileName: `${userId}_${kind}_${Date.now()}.webp`,
-    folder: '/dwellgb/private',
-    isPrivateFile: true,
-  });
+const result = await imagekit.files.upload({
+  file: await toFile(buffer, `${userId}_${kind}_${Date.now()}.webp`),
+  fileName: `${userId}_${kind}_${Date.now()}.webp`,
+  folder: '/dwellgb/private',
+  isPrivateFile: true,
+});
   return result.filePath;
 }
 

@@ -250,7 +250,7 @@ async function processImages(files) {
   try {
     for (const f of files || []) saved.push(await saveImage(f.buffer, 'listing'));
   } catch (err) {
-    await Promise.all(saved.map((s) => removeFile(s.url)));
+    await Promise.all(saved.map((s) => removeFile(s.fileId)));
     throw err;
   }
   return saved;
@@ -272,7 +272,6 @@ function applyFields(listing, body) {
   }
 }
 
-// POST /api/listings (multipart, field "images")
 exports.create = asyncHandler(async (req, res) => {
   const owner = await User.findById(req.user.id).select('verification.status');
   const verification = owner?.verification?.status;
@@ -283,13 +282,12 @@ exports.create = asyncHandler(async (req, res) => {
   if (!hasLocation(req.body)) throw new AppError(400, 'Please pin the property location on the map.', 'NO_LOCATION');
 
   const images = await processImages(req.files);
-  // Goes public only once an admin has approved the owner's documents.
   const listing = new Listing({ owner: req.user.id, images, ownerApproved: verification === 'approved' });
   applyFields(listing, req.body);
   try {
     await listing.save();
   } catch (err) {
-    await Promise.all(images.map((i) => removeFile(i.url)));
+    await Promise.all(images.map((i) => removeFile(i.fileId)));
     throw err;
   }
   res.status(201).json(listingDetail(listing, { isOwner: true }));

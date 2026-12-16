@@ -10,6 +10,10 @@ async function main() {
 
   const server = http.createServer(app);
   realtime.init(server);
+    // ---- Timeouts for slow uploads (weak connections) ----
+  server.setTimeout(11 * 60 * 1000);        // 11 minutes
+  server.headersTimeout = 11 * 60 * 1000;   // 11 minutes
+  server.keepAliveTimeout = 65 * 1000;      // 65 seconds
 
   server.listen(env.PORT, () => {
     console.log(`DwellGB API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);

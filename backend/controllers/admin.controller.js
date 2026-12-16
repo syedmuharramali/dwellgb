@@ -244,8 +244,21 @@ exports.document = asyncHandler(async (req, res) => {
   const signedUrl = documentPath(filePath);
   if (!signedUrl) throw new AppError(404, 'Document not found.', 'NOT_FOUND');
   
-  res.set({ 'Cache-Control': 'private, no-store' });
-  res.redirect(signedUrl);
+  // Redirect ke bajaye, image ko fetch karke proxy karein
+  try {
+    const response = await fetch(signedUrl);
+    if (!response.ok) throw new Error('Fetch failed');
+    
+    const buffer = Buffer.from(await response.arrayBuffer());
+    res.set({
+      'Content-Type': response.headers.get('content-type') || 'image/webp',
+      'Cache-Control': 'private, no-store',
+    });
+    res.send(buffer);
+  } catch (err) {
+    console.error('Document proxy failed:', err.message);
+    throw new AppError(502, 'Could not load document.', 'FETCH_FAILED');
+  }
 });
 
 // PATCH /api/admin/users/:id/verification — { action: approve | reject, reason }
