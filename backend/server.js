@@ -6,7 +6,7 @@ const { connectDB, disconnectDB } = require('./db');
 const realtime = require('./services/realtime');
 
 async function main() {
-  await connectDB(env.MONGODB_URI);
+  await connectDB();
 
   const server = http.createServer(app);
   realtime.init(server);
